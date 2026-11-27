@@ -3,16 +3,23 @@
 Shadow = real Dhan market data, real strategy/risk/gate logic, orders built and validated exactly as Dhan would receive them,
 journaled, filled by the simulator. **Nothing is ever sent to the broker.** All REST calls are GET-only (allow-list enforced).
 
-## Before 09:15 (about 09:00)
-1. Fresh/valid Dhan token in this shell only (never saved):
-   `$env:DHAN_ACCESS_TOKEN = "<token>"`
-2. Start (PIN is yours to choose):
-   `.venv\Scripts\python -m oba live <PIN>`
-   It validates the token (profile), downloads the public instrument master, picks the next weekly expiry, subscribes the index plus
-   +-10 strikes (100-grid) of CE/PE, and serves the control room at http://127.0.0.1:8765 (page **Live (shadow)**).
-3. Optional, separate window: `.venv\Scripts\python -m oba lab-worker` (low-priority research; leave off on day one if you prefer).
+## Start: double-click `run_live.bat` (about 09:00 on a trading day, or any time to review)
+It does everything in order:
+1. Rebuilds the control-room UI if its source changed (needs Node.js; skipped otherwise).
+2. Starts the Lab worker (minimised window); restarts it when idle if the code changed since it started.
+3. Asks for a control-room PIN (your choice, this session only).
+4. Starts the SHADOW live session with the Dhan token saved (encrypted) at an earlier start; if none is saved or it expired,
+   asks once for today's token (hidden input) and saves it encrypted for this Windows user.
+5. Opens http://127.0.0.1:8765 in the browser as soon as it answers. Sign in with the PIN.
+6. Weekend, holiday, no token or Dhan unreachable: opens the control room in **REVIEW mode** instead (your data, no market
+   feed, nothing trades): trades, research, settings, the Needs-you list, and token entry all work.
+7. After the close: saves today's Dhan history, runs the research (dataset, drift, take/skip model, allocator, filter rule) and
+   shows "RESEARCH RUNNING - please do not shut down" until it is done (normally by 16:00).
 
-## What to watch on the Live (shadow) page
+In the control room: the bell at the top counts what needs you; the **Paper desk / Live desk** switch is next to it.
+Manual equivalents: `.venv\Scripts\python -m oba live <PIN>`, `... -m oba review <PIN>`, `... -m oba lab-worker`.
+
+## What to watch on the Live desk
 - Packets vs **unparsed** (should be ~0). Unparsed > 1% means the binary layout differs: the raw packet is not stored by `live`,
   so run `scripts/dhan_smoke.py --feed-seconds 60` once at 09:20 as well (it saves raw samples).
 - **Timestamp fix / skew**: 0/0 expected. -19800 means the feed epoch was IST-as-UTC and was corrected automatically.

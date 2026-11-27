@@ -245,20 +245,58 @@ def _console_state(busy: list[dict]) -> None:
         pass
 
 
+def _review_state(pin: str):
+    """Control room on the REAL data folder with no market feed: off-hours / non-trading days. Review trades, research and
+    settings, act on the Needs-you list, paste a fresh Dhan token (validated read-only). Nothing trades in this mode."""
+    from .api.app import AppState, hash_pin
+    from .app.live import parse_holidays
+    from .brokers.dhan.rolling import approx_weekly_expiry
+    from .brokers.dhan.client import DhanClient, HttpxTransport
+    from .brokers.dhan.smoke import ReadOnlyTransport
+    from .brokers.dhan.token import validate_token
+    today = date.today()
+    p = build(Path("data"), today, today)
+    hol = parse_holidays(p.settings.get("calendar.holidays"))
+    try:
+        exp = approx_weekly_expiry(today, frozenset(hol))
+        p.expiry, p.profile.expiries = exp, [exp]
+    except Exception:
+        pass
+    p.equity = float(p.settings.get("capital.equity"))
+    cid = p.settings.get("dhan.client_id")
+    check = None
+    if cid:
+        check = lambda t: validate_token(DhanClient(ReadOnlyTransport(HttpxTransport(timeout=15.0)), cid, t), datetime.now())
+    st = AppState(p.audit, p.settings, p.runsheet, p.registry, p.kill, hash_pin(pin), platform=p, token_check=check,
+                  handover_state="IDLE")
+    exp_s = p.settings.get("dhan.token_expiry") or ""
+    if p.settings.get("dhan.access_token") and exp_s:
+        try:
+            ok = datetime.fromisoformat(exp_s.replace("Z", "")) > datetime.now()
+        except ValueError:
+            ok = False
+        st.token_holder.update({"ok": ok, "expiry": exp_s, "warnings": [] if ok else ["saved token expired"]})
+    print("REVIEW MODE: control room on your data, no market feed, nothing trades.")
+    return p, st
+
+
 def main(argv: list[str]) -> int:
     cmd = argv[1] if len(argv) > 1 else "selftest"
     if cmd == "selftest":
         return selftest()
-    if cmd == "serve":
+    if cmd in ("serve", "review"):
         import uvicorn
         from .api.app import AppState, create_app, hash_pin
         args = [a for a in argv[2:] if not a.startswith("--")]
         if not args:
             print("usage: python -m oba serve <PIN> [--demo]"); return 2
         demo = "--demo" in argv
-        day, expiry = (date(2026, 11, 24), date(2026, 12, 1)) if demo else (date.today(), date.today())
-        p = build(Path(tempfile.mkdtemp(prefix="oba_demo_")) if demo else Path("data"), day, expiry)
-        st = AppState(p.audit, p.settings, p.runsheet, p.registry, p.kill, hash_pin(args[0]), platform=p)
+        if demo:
+            day, expiry = date(2026, 11, 24), date(2026, 12, 1)
+            p = build(Path(tempfile.mkdtemp(prefix="oba_demo_")), day, expiry)
+            st = AppState(p.audit, p.settings, p.runsheet, p.registry, p.kill, hash_pin(args[0]), platform=p)
+        else:
+            p, st = _review_state(args[0])
         if demo:                                   # SYNTHETIC data, clearly not market data
             p.add_strategy(StrategySpec("demo", "ema_vwap_cross", {"fast": 5, "slow": 13},
                                         exit=ExitPlan(stop_distance=12, target_distance=30, bar_close_exit=True)))
