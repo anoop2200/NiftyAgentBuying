@@ -1,0 +1,15 @@
+[project]
+name = "oba"
+version = "0.1.0"
+description = "Agentic options-buying platform (design v0.2)"
+requires-python = ">=3.11"
+dependencies = ["pydantic", "fastapi", "uvicorn", "numpy", "polars", "duckdb", "pyarrow", "httpx"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

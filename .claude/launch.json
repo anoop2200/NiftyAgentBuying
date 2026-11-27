@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ui-demo",
+      "runtimeExecutable": "D:/Trading/NiftyAgentBuying/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "oba", "serve", "1234", "--demo"],
+      "env": { "OBA_PORT": "8799" },
+      "port": 8799
+    }
+  ]
+}
