@@ -74,7 +74,8 @@ SPECS: dict[str, Spec] = {
     "dhan.token_expiry": Spec(""),
     "telegram.bot_token": Spec("", secret=True),
     "telegram.chat_id": Spec("", secret=True),
-    "telegram.enabled": Spec(False),                 # opt-in: no alert is ever sent until the owner turns this on
+    "telegram.enabled": Spec(False),
+    "telegram.daily_report": Spec(True),             # owner asked (28 Nov 2026): send the 15:30 daily P&L report over Telegram                 # opt-in: no alert is ever sent until the owner turns this on
     "ml.filter_mode": Spec("auto"),
     "book.enabled": Spec(True),                      # Strategy Book (U1, PB, Q1-Q8) paper trading in the live session                  # take/skip model in PAPER: auto (after a positive shadow test) | on | off
     "lab.llm_enabled": Spec(False),                  # opt-in: local-Ollama narratives/spec generation (slow on CPU)

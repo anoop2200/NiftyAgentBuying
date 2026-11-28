@@ -70,7 +70,39 @@ BOOK: dict[str, Strategy] = {s.sid: s for s in [
     Strategy("Q8", "Afternoon Scalp Call", 1, "CE", 150, "X1", "first",
              "1-min, from 12:00: Bollinger(20,3.5) breakout, HalfTrend up, 5-min Supertrend up, Awesome Osc rising, 5-min %B>0.8",
              "bb35", ("ht", "st5m", "ao", "pctb5", "pm")),
+    # Parallel set N1-N8 (separate spec). Paper forward-test only: the spec itself does not recommend them for money.
+    Strategy("N1", "SAR Volatility Call", 3, "CE", 150, "X2", "first",
+             "3-min: Parabolic SAR turns up, above the Ichimoku cloud, 5-min Hull MA rising, KST and RVI positive, ATR expanding",
+             "psarf", ("ichi", "hma5m", "kst", "rvi", "atrx")),
+    Strategy("N2", "SAR Volatility Put", 5, "PE", 250, "X1", "first",
+             "5-min: Parabolic SAR turns down, below the Ichimoku cloud, 3-min Heikin-Ashi red, Ultimate Osc < 40, RVI negative, ATR expanding",
+             "psarf", ("ichi", "ha3m", "uo", "rvi", "atrx")),
+    Strategy("N3", "Camarilla Breakout Call", 5, "CE", 150, "E5", "first",
+             "5-min: close breaks above yesterday's Camarilla H4, EMA 8>21>55, Heikin-Ashi green, Ultimate Osc > 60, RVI positive, ATR expanding",
+             "cam4", ("emastack", "ha", "uo", "rvi", "atrx")),
+    Strategy("N4", "SAR Trend Put", 3, "PE", 150, "X1", "first",
+             "3-min: Parabolic SAR turns down, below the Ichimoku cloud, 5-min Hull MA falling, Ultimate Osc < 40, squeeze momentum falling, trending market (CHOP < 38.2)",
+             "psarf", ("ichi", "hma5m", "uo", "sqzmom", "chop38")),
+    Strategy("N5", "Smooth Trend Put", 5, "PE", 200, "E5", "first",
+             "5-min: Parabolic SAR turns down, KAMA falling, 3-min Heikin-Ashi red, Fisher falling below 0, RVI negative, trending market (CHOP < 38.2)",
+             "psarf", ("kama", "ha3m", "fisher", "rvi", "chop38")),
+    Strategy("N6", "Late Opening-Range Call", 5, "CE", 200, "X1", "first",
+             "5-min, from 13:30: close breaks above the 09:15-09:30 high, above the Ichimoku cloud, EMA 8>21>55, TRIX rising, Ultimate Osc > 60",
+             "orb15", ("ichi", "emastack", "trix", "uo", "late")),
+    Strategy("N7", "Late SAR Call", 5, "CE", 250, "E5", "first",
+             "5-min, from 13:30: Parabolic SAR turns up, Hull MA rising, EMA 8>21>55, Fisher rising above 0, Ultimate Osc > 60",
+             "psarf", ("hma", "emastack", "fisher", "uo", "late")),
+    Strategy("N8", "Early SAR Call", 3, "CE", 150, "E5", "first",
+             "3-min, before 10:15: Parabolic SAR turns up, regression slope up, Heikin-Ashi green, RVI positive, squeeze momentum rising",
+             "psarf", ("lrs", "ha", "rvi", "sqzmom", "h1")),
 ]}
+BASE = [s for s in BOOK if not s.startswith("N")]
+PARALLEL = [s for s in BOOK if s.startswith("N")]
+
+
+def flip_from(sid: str, signal_close: int, entry_min: int) -> int:
+    """The N spec counts a Supertrend flip from the signal candle's close; the base book from the entry bar."""
+    return signal_close if sid.startswith("N") else entry_min
 
 EXITS = {"X1": dict(sl=.15, trig=.15, step=.15, be=None),
          "E5": dict(sl=.15, trig=.40, step=.25, be=.20),
@@ -255,7 +287,11 @@ def signals(m1: Frame, sid: str, frames: dict | None = None) -> tuple[Frame, np.
     elif sid == "PB":
         sig, st = pb_signals(df)
     else:
-        F = q_conditions(m1, s.tf, df)
+        if sid.startswith("N"):
+            from .nfeatures import n_conditions
+            F = n_conditions(m1, s.tf, df)
+        else:
+            F = q_conditions(m1, s.tf, df)
         k = 0 if s.side == "CE" else 1
         sig = F[s.trigger][k] & (df.mins >= SESSION_START) & (df.mins <= LAST_SIGNAL)
         for cnd in s.conds:
@@ -272,5 +308,5 @@ def flip_close(df: Frame, st: np.ndarray, side: str, entry_min: int) -> int | No
     against = -1 if side == "CE" else 1
     chg = np.r_[False, (st[1:] != st[:-1]) & (st[1:] == against)]
     closes = df.t[chg] + df.tf
-    later = closes[closes > entry_min]
+    later = closes[closes > entry_min]          # entry_min: see flip_from
     return int(later[0]) if len(later) else None

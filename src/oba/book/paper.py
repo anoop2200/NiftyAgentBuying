@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from .execution import ExitState, OptBar, close_trade, option_key, pick_option
-from .rules import BOOK, EXIT_TEXT, SESSION_START, Frame, complete, flip_close, minute, signals, to_dt
+from .rules import BOOK, EXIT_TEXT, SESSION_START, Frame, complete, flip_close, flip_from, minute, signals, to_dt
 
 log = logging.getLogger("oba.book")
 SETTLE = 5          # minutes after the signal candle's close before the option is chosen (all bars it may use are closed)
@@ -103,7 +103,7 @@ class BookPlane:
                 continue
             pos = st["pos"]
             if pos and pos["exit"]["flip_min"] is None:
-                f = flip_close(df, stdir, s.side, pos["entry_min"])
+                f = flip_close(df, stdir, s.side, flip_from(sid, pos.get("tc", pos["entry_min"]), pos["entry_min"]))
                 if f is not None:
                     pos["exit"]["flip_min"] = f
             if st["done"] or st["pending"] or pos:
@@ -155,7 +155,7 @@ class BookPlane:
                 st["done"] = True
                 sg["result"] = f"bought {strike} {s.side} at {px:.2f}"
                 st["pos"] = {"key": key, "strike": strike, "entry": px, "entry_min": bar.t, "v_in": bar.v,
-                             "signal_min": p["signal_min"], "next_min": bar.t, "exit": ExitState(px, s.exit).to_dict()}
+                             "signal_min": p["signal_min"], "tc": p["tc"], "next_min": bar.t, "exit": ExitState(px, s.exit).to_dict()}
                 self._audit("book.entry", {"sid": sid, "contract": key, "price": px, "time": to_dt(bar.t).strftime("%H:%M")})
                 self._flip_since_entry(sid, st["pos"], now)
             pos = st["pos"]
@@ -179,7 +179,7 @@ class BookPlane:
         s = BOOK[sid]
         df, _, stdir = signals(self._m1_frame(), sid, {})
         k = len(complete(df, now))
-        f = flip_close(complete(df, now), stdir[:k], s.side, pos["entry_min"])
+        f = flip_close(complete(df, now), stdir[:k], s.side, flip_from(sid, pos.get("tc", pos["entry_min"]), pos["entry_min"]))
         if f is not None:
             pos["exit"]["flip_min"] = f
 
@@ -242,7 +242,7 @@ class BookPlane:
             status = ("in position" if pos else "choosing option" if st["pending"] else
                       "traded today" if done else "done for today" if st["done"] else "watching")
             mark = (pos.get("last_bar") or {}).get("c") if pos else None
-            rows.append({"sid": sid, "name": s.name, "label": s.label, "chart": f"{s.tf}m", "side": s.side, "target": s.target,
+            rows.append({"sid": sid, "name": s.name, "label": s.label, "set": "Parallel" if sid.startswith("N") else "Book", "chart": f"{s.tf}m", "side": s.side, "target": s.target,
                          "exit_profile": s.exit, "exit_text": EXIT_TEXT[s.exit], "summary": s.summary, "status": status,
                          "signals": st["signals"][-5:],
                          "position": None if not pos else {"contract": pos["key"], "strike": pos["strike"], "entry": pos["entry"],

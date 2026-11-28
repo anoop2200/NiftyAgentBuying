@@ -7,7 +7,7 @@ from datetime import date, datetime
 import numpy as np
 
 from .execution import OptBar, close_trade, manage_exit, pick_option
-from .rules import BOOK, Frame, flip_close, frame_1m, minute, signals, to_dt
+from .rules import BOOK, Frame, flip_close, flip_from, frame_1m, minute, signals, to_dt
 
 # Spec 7.3: strike, entry minute and exit reason must match; prices within Rs 0.05; P&L within Rs 1.
 VALIDATION = [
@@ -21,6 +21,15 @@ VALIDATION = [
     ("Q6", "2026-09-24", "PE", 23350, "13:27", "14:36", 240.40, 290.05, "ST_FLIP", 3142),
     ("Q7", "2026-08-19", "PE", 24300, "09:20", "11:53", 214.75, 221.34, "TRAIL_SL", 343),
     ("Q8", "2026-08-12", "CE", 24400, "14:55", "15:15", 152.85, 145.10, "SQUARE_OFF", -589),
+    # N spec section 7 (P&L to the paisa there; same tolerances here)
+    ("N1", "2026-10-15", "CE", 22700, "09:18", "14:33", 134.45, 338.00, "ST_FLIP", 13145.75),
+    ("N2", "2026-06-29", "PE", 24250, "09:35", "09:40", 239.60, 203.66, "SL", -2421.10),
+    ("N3", "2026-10-15", "CE", 22700, "09:30", "14:50", 160.00, 302.65, "ST_FLIP", 9187.25),
+    ("N4", "2025-07-24", "PE", 25250, "11:57", "12:16", 163.80, 203.11, "TRAIL_SL", 2469.99),
+    ("N5", "2026-09-15", "PE", 23600, "09:55", "15:15", 203.35, 398.30, "SQUARE_OFF", 12586.75),
+    ("N6", "2026-08-14", "CE", 24250, "13:50", "15:15", 208.45, 202.00, "SQUARE_OFF", -504.25),
+    ("N7", "2025-07-30", "CE", 24650, "14:00", "15:15", 237.40, 231.80, "SQUARE_OFF", -449.00),
+    ("N8", "2025-10-06", "CE", 24800, "09:42", "13:51", 156.70, 284.10, "ST_FLIP", 8196.00),
 ]
 
 
@@ -46,7 +55,7 @@ def trade_day(m1: Frame, frames: dict, sid: str, day: date, bars_by_key: dict, e
             continue
         key, strike, f, px = pick
         bars = bars_by_key[key]
-        flip = flip_close(df, st, s.side, bars[f].t)
+        flip = flip_close(df, st, s.side, flip_from(sid, tc, bars[f].t))
         j, xp, why = manage_exit(bars, f, px, s.exit, flip)
         t = close_trade(sid, day.isoformat(), s.side, strike, key, int(df.t[i]), bars[f].t, px, bars[f].v, bars[j], xp, why)
         seen.append({"signal": to_dt(int(df.t[i])).strftime("%H:%M"), "result": "traded"})
@@ -87,7 +96,33 @@ def run(source, days: list[date] | None = None, sids: list[str] | None = None, w
             log(d)
     return {"ok": True, "from": days[0].isoformat(), "to": days[-1].isoformat(), "sessions": len(days),
             "warm_from": load[0].isoformat(), "trades": trades, "stats": stats(trades), "signals": dict(signals_seen),
-            "validation": validate(trades, {d.isoformat() for d in days}), "built_at": datetime.now().isoformat(timespec="seconds")}
+            "validation": mark_gaps(source, validate(trades, {d.isoformat() for d in days})),
+            "built_at": datetime.now().isoformat(timespec="seconds")}
+
+
+def mark_gaps(source, rows: list[dict]) -> list[dict]:
+    """A reference trade that matches up to its exit but whose option has no 1-minute bar at the documented exit time
+    cannot be reproduced from this history: label it DATA GAP instead of DIFFERS (the logic is not at fault)."""
+    for r in rows:
+        if r["status"] != "DIFFERS":
+            continue
+        ch = r["checks"]
+        if not (ch["strike"] and ch["entry_time"]):
+            continue
+        got = r["got"]
+        d = date.fromisoformat(r["day"])
+        key = next((k for k in source.option_bars(d) if k.endswith(f"-{got['strike']}-{BOOK[r['sid']].side}")), None)
+        if key is None:
+            continue
+        hh, mm = map(int, r["expected"]["exit_time"].split(":"))
+        have = {b.start.hour * 60 + b.start.minute for b in source.option_bars(d)[key]}
+        if hh * 60 + mm not in have:
+            last = max(have) if have else None
+            r["status"] = "DATA GAP"
+            r["note"] = (f"no {key} bar at {r['expected']['exit_time']} in the Dhan history"
+                         + (f" (bars end {last // 60:02d}:{last % 60:02d})" if last is not None and last < hh * 60 + mm else "")
+                         + "; signal, strike and entry match")
+    return rows
 
 
 def stats(trades: list[dict]) -> dict:

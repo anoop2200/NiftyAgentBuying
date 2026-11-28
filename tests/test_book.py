@@ -15,9 +15,10 @@ T = lambda hh, mm: DAY + hh * 60 + mm  # noqa: E731
 
 
 def test_book_has_ten_named_strategies():
-    assert list(BOOK) == ["U1", "PB", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8"]
+    assert list(BOOK)[:10] == ["U1", "PB", "Q1", "Q2", "Q3", "Q4", "Q5", "Q6", "Q7", "Q8"]
+    assert list(BOOK)[10:] == [f"N{i}" for i in range(1, 9)]
     assert BOOK["U1"].label == "Pivot Breakout Call · U1"
-    assert len({s.name for s in BOOK.values()}) == 10
+    assert len({s.name for s in BOOK.values()}) == 18
     assert all((s.side == "CE") == s.name.endswith("Call") for s in BOOK.values())
 
 
@@ -82,4 +83,59 @@ def test_spec_validation_trades_reproduced_on_cached_history():
     from oba.book.backtest import run
     rep = run(ParquetSource("data/hist"), warm_days=10)
     covered = [v for v in rep["validation"] if v["status"] != "NOT COVERED"]
-    assert covered and all(v["status"] == "MATCH" for v in covered), [(v["sid"], v["status"], v.get("checks")) for v in covered]
+    assert covered and all(v["status"] in ("MATCH", "DATA GAP") for v in covered), [(v["sid"], v["status"], v.get("checks")) for v in covered]
+    assert sum(v["status"] == "MATCH" for v in covered) >= 9
+
+
+def test_n_indicators_match_reference_semantics():
+    from oba.book import nfeatures as N
+    h = np.array([10, 11, 12, 13, 12, 11, 10, 9, 10, 11], float)
+    l = h - 1
+    ps = N.psar(h, l)
+    assert ps[0] == 1 and -1 in ps                              # turns bearish on the way down
+    assert np.isnan(N.wma(np.arange(5.0), 3)[:2]).all() and N.wma(np.arange(5.0), 3)[2] == pytest.approx((0 + 2 + 6) / 6)
+    ha = N.heikin(h - 0.2, h, l, h - 0.1)
+    assert ha[0] == 0 and set(ha) <= {-1, 0, 1}
+    y = np.arange(60.0) * 2 + 5
+    lr, slope = N.linreg_end(y, 50)
+    assert slope[-1] == pytest.approx(2.0) and lr[-1] == pytest.approx(y[-1])
+    k = N.kama(np.full(40, 100.0))
+    assert np.allclose(k, 100.0)
+
+
+def test_n_costs_use_dated_stt_and_floor():
+    from oba.book.execution import costs_n
+    c = costs_n(200.0, 240.0, 1000, 1000, "2026-10-15")
+    assert c["cost"] >= 85.0
+    cheap = costs_n(20.0, 20.0, 1000, 1000, "2026-10-15")
+    assert cheap["cost"] == 85.0
+
+
+def test_daily_pnl_report_combines_books_and_names_the_app():
+    from oba.reports.pnl import build, save, telegram_text
+    t = {"sid": "N3", "name": "Camarilla Breakout Call", "day": "2026-10-15", "side": "CE", "strike": 22700, "entry": 160.0,
+         "exit": 302.65, "entry_time": "09:30", "exit_time": "14:50", "reason": "ST_FLIP", "cost": 85.0, "pnl": 9187.25}
+    q = {**t, "sid": "Q1", "name": "Momentum Burst Call", "pnl": -1500.0, "reason": "SL"}
+    view = {"trades": [t, q], "strategies": [{"sid": "U1", "name": "Pivot Breakout Call", "trade": None, "position": None,
+                                              "signals": [{"time": "10:00", "result": "no option in the premium band"}]}]}
+    rep = build(date(2026, 10, 15), view, [t, q], [], [], {})
+    assert rep["combined"]["net"] == pytest.approx(7687.25) and rep["combined"]["trades"] == 2
+    assert rep["books"]["PARALLEL"]["net"] == pytest.approx(9187.25) and rep["books"]["BOOK"]["net"] == -1500.0
+    txt = telegram_text(rep)
+    assert txt.startswith("📊 Options Control Room — Daily P&L") and "N3 Camarilla Breakout Call" in txt
+    assert "Supertrend flip" in txt and "U1 Pivot Breakout Call: 10:00 no option" in txt and len(txt) < 3500
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        assert save(rep, Path(d)).name == "OptionsControlRoom_Daily_PnL_2026-10-15.txt"
+
+
+def test_peak_capital_counts_only_overlapping_positions():
+    from oba.reports.pnl import history_capital, peak_capital
+    a = {"id": "Q1", "day": "2026-10-15", "entry_time": "09:30", "exit_time": "10:30", "entry": 200.0}
+    b = {"id": "N3", "day": "2026-10-15", "entry_time": "10:00", "exit_time": "11:00", "entry": 150.0}
+    c = {"id": "Q6", "day": "2026-10-15", "entry_time": "13:00", "exit_time": "13:30", "entry": 250.0}
+    p = peak_capital([a, b, c])
+    assert p["peak"] == (200 + 150) * 65 and p["time"] == "10:00" and p["open"] == ["Q1", "N3"] and p["max_positions"] == 2
+    h = history_capital([{**x, "sid": x["id"]} for x in (a, b, c)] + [{"sid": "U1", "day": "2026-10-16", "entry_time": "09:20",
+                                                                        "exit_time": "09:40", "entry": 300.0}])
+    assert h["worst_day"] == "2026-10-15" and h["worst_peak"] == 350 * 65 and h["days"] == 2

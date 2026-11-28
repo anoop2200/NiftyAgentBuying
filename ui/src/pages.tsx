@@ -236,7 +236,9 @@ const HELP: Record<string, string> = {
   "window.entry_start": "No new entries before this time.", "window.entry_end": "No new entries after this time.",
   "window.flat_by": "All positions closed by this time; must be before the broker's auto square-off.",
   "lab.auto_generate": "Let the Lab start new paper trials of generated strategies by itself.",
-  "telegram.enabled": "Send alerts to Telegram (off until you turn it on).",
+  "telegram.enabled": "Send trade and health alerts to Telegram (off until you turn it on).",
+  "telegram.daily_report": "Send the 15:30 daily P&L report (all paper books, by strategy) to Telegram. Works on its own, even with alerts off.",
+  "book.enabled": "Paper-trade the Strategy Book (U1, PB, Q1-Q8) and the parallel set (N1-N8) in the live session.",
 };
 
 export function Settings() {

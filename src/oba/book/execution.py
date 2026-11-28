@@ -115,6 +115,37 @@ def costs(entry: float, exit_: float, v_in: float, v_out: float, qty: int = QTY)
     return {"modelled": round(modelled, 2), "cost": round(max(modelled, 85.0), 2)}
 
 
+def lot_size_for_day(day) -> int:
+    from datetime import date as _d
+    d = _d.fromisoformat(day) if isinstance(day, str) else day
+    return 65 if d >= _d(2026, 1, 1) else 75 if d >= _d(2024, 11, 20) else 25 if d >= _d(2024, 4, 26) else 50
+
+
+def costs_n(entry: float, exit_: float, v_in: float, v_out: float, day) -> dict:
+    """N spec trade_cost: per-unit charges at the contract lot size, x65, floor Rs 85 (dated STT/exchange rates)."""
+    from datetime import date as _d
+    d = _d.fromisoformat(day) if isinstance(day, str) else day
+    lot = lot_size_for_day(d)
+    stt = 0.0005 if d < _d(2023, 4, 1) else 0.000625 if d < _d(2024, 10, 1) else 0.001 if d < _d(2026, 4, 1) else 0.0015
+    exch = 0.00053 if d < _d(2023, 4, 1) else 0.0005 if d < _d(2024, 1, 1) else 0.000495 if d < _d(2024, 10, 1) else 0.00035
+    sebi, stamp, gst = 0.000001, 0.00003, 0.18
+
+    def leg(px, buy, illiquid):
+        slip = (3 if illiquid else 1) * TICK
+        fill = max(px + slip if buy else px - slip, TICK)
+        fill = round(round(fill / TICK) * TICK, 2)
+        turn = fill * lot
+        brok = min(20.0, 0.0003 * turn)
+        ex, se = turn * exch, turn * sebi
+        tax = (turn * stamp) if buy else (turn * stt)
+        return fill, brok + ex + se + tax + gst * (brok + ex + se)
+
+    fb, cb = leg(entry, True, (v_in or 0) < 500)
+    fs, cs = leg(exit_, False, (v_out or 0) < 500)
+    per_unit = (fb - entry) + (exit_ - fs) + (cb + cs) / lot
+    return {"modelled": round(per_unit * QTY, 2), "cost": max(per_unit * QTY, 85.0)}
+
+
 @dataclass
 class Trade:
     sid: str
@@ -143,6 +174,6 @@ class Trade:
 
 
 def close_trade(sid, day, side, strike, key, signal_min, entry_min, entry, v_in, exit_bar: OptBar, exit_px, reason, extra=None) -> Trade:
-    c = costs(entry, exit_px, v_in, exit_bar.v)
+    c = costs_n(entry, exit_px, v_in, exit_bar.v, day) if sid.startswith("N") else costs(entry, exit_px, v_in, exit_bar.v)
     pnl = (exit_px - entry) * QTY - c["cost"]
     return Trade(sid, day, side, strike, key, signal_min, entry_min, exit_bar.t, entry, exit_px, reason, c["cost"], pnl, extra or {})

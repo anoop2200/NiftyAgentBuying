@@ -174,7 +174,7 @@ def _live(argv: list[str]) -> int:
     p.runsheet = default_sheet(p._actions())
     if s.get("book.enabled"):
         p.enable_book()
-        print("Strategy Book: 10 strategies paper trading (U1, PB, Q1-Q8).")
+        print("Strategy Book: 18 strategies paper trading (U1, PB, Q1-Q8 + parallel N1-N8).")
     if not p.lab.specs(status="PAPER") and not p.registry.mode:
         p.add_strategy(StrategySpec("sample-ema-vwap", "ema_vwap_cross", {"fast": 5, "slow": 13},
                                     exit=ExitPlan(stop_distance=12, target_distance=30, bar_close_exit=True),

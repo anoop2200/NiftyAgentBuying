@@ -11,8 +11,8 @@ export function BookCard({ b }: { b: any }) {
   if (!b) return null;
   const t = b.totals;
   return (
-    <Card title={<>Strategy book: paper ({t.trades} trade{t.trades === 1 ? "" : "s"}, {t.open} open)
-      <Tip text="Ten rule-based strategies from the Strategy Book specification. Each reads the NIFTY index chart, buys one lot (65) of the option nearest its target premium, and exits on its own stop / trail / Supertrend flip, or at 15:15. Paper only: nothing is sent to the broker. Entries are filled at the open of the bar after the option is chosen, exactly as the backtest does, so paper and backtest results can be compared one to one." /></>}>
+    <Card title={<>Strategy book + parallel set: paper ({t.trades} trade{t.trades === 1 ? "" : "s"}, {t.open} open)
+      <Tip text="Eighteen rule-based strategies: the Strategy Book (U1, PB, Q1-Q8) and the parallel set (N1-N8). Each reads the NIFTY index chart, buys one lot (65) of the option nearest its target premium, and exits on its own stop / trail / Supertrend flip, or at 15:15. Paper only: nothing is sent to the broker. Entries are filled at the open of the bar after the option is chosen, exactly as the backtest does, so paper and backtest results can be compared one to one." /></>}>
       <div className="kpis">
         <div><span className="lbl">Book P&L</span><b className={cls(t.pnl)}>{money(t.pnl)}</b></div>
         <div><span className="lbl">Trades</span><b>{t.trades}</b></div>
@@ -22,6 +22,8 @@ export function BookCard({ b }: { b: any }) {
       {b.errors?.length ? <p className="warn small">{b.errors.slice(-2).join(" · ")}</p> : null}
       <Table data={b.strategies} empty="Strategy book not loaded" columns={[
         { header: "Strategy", id: "n", cell: (c: any) => { const r = c.row.original; return <span>{r.name} <span className="muted">{r.sid}</span><Tip text={`${r.summary} Chart ${r.chart}, buys ${r.side === "CE" ? "a call" : "a put"} near ₹${r.target}. Exit: ${r.exit_text}`} /></span>; } },
+        { header: () => <>Set<Tip text="Book = the Strategy Book (U1, PB, Q1-Q8). Parallel = the N1-N8 set: its own spec says it is for paper forward-testing only (it weakened from Jul 2025)." /></>,
+          accessorKey: "set", cell: (c) => <span className={c.getValue() === "Parallel" ? "muted" : ""}>{c.getValue()}</span> },
         { header: "Status", accessorKey: "status", cell: (c) => <span className={stCls(c.getValue())}>{c.getValue()}</span> },
         { header: "Option", id: "o", cell: (c: any) => { const r = c.row.original, p = r.position || r.trade; return p ? `${p.strike} ${r.side} @ ${num(p.entry)} (${p.entry_time})` : "–"; } },
         { header: () => <>Stop<Tip text="Current stop on the option premium. ‘trailing’ once the trail has armed." /></>, id: "s",
@@ -41,11 +43,12 @@ export function BookResearchCard({ r }: { r: any }) {
     </Card>);
   const rows = Object.entries(r.stats || {}).map(([sid, s]: any) => ({ sid, ...s }));
   const val = r.validation || [];
-  const okV = val.filter((v: any) => v.status === "MATCH").length, cov = val.filter((v: any) => v.status !== "NOT COVERED").length;
+  const okV = val.filter((v: any) => v.status === "MATCH").length, gaps = val.filter((v: any) => v.status === "DATA GAP");
+  const cov = val.filter((v: any) => v.status !== "NOT COVERED" && v.status !== "DATA GAP").length;
   const par = r.parity || {};
   return (
     <Card title={<>Strategy book: backtest {r.from} … {r.to} ({r.sessions} sessions)
-      <Tip text="The ten book strategies replayed on the cached Dhan 1-minute history with the specification's fills, exits and costs (₹85 floor). A short window: read it as a sanity check, not as proof of edge." /></>}
+      <Tip text="The book and parallel strategies replayed on the cached Dhan 1-minute history with the specification's fills, exits and costs (₹85 floor). A short window: read it as a sanity check, not as proof of edge." /></>}
       tone={(r.stats?.ALL?.net ?? 0) < 0 ? "warn" : undefined}>
       <Table data={rows} columns={[
         { header: "Strategy", id: "n", cell: (c: any) => <span>{c.row.original.name} <span className="muted">{c.row.original.sid === "ALL" ? "" : c.row.original.sid}</span></span> },
@@ -56,7 +59,8 @@ export function BookResearchCard({ r }: { r: any }) {
         { header: "Worst drawdown", accessorKey: "max_dd", cell: (c) => money(c.getValue()) },
       ] as ColumnDef<any, any>[]} />
       <Stat label={<>Specification reference trades<Tip text="The specification lists one reference trade per strategy. Each one inside the cached history must be reproduced exactly: strike, times, prices, exit reason, P&L." /></>}
-        value={`${okV} of ${cov} reproduced exactly${val.length > cov ? ` (${val.length - cov} before the cached history)` : ""}`} tone={okV === cov ? "ok" : "bad"} />
+        value={`${okV} of ${cov} reproduced exactly${gaps.length ? `; ${gaps.length} blocked by missing option bars (${gaps.map((g: any) => g.sid).join(", ")}: signal, strike and entry match)` : ""}; ${val.length - cov - gaps.length} before the cached history`}
+        tone={okV === cov ? "ok" : "bad"} />
       <Stat label={<>Paper vs backtest<Tip text="Every paper trade of a day in the history cache is compared with the backtest of that day; they should be identical." /></>}
         value={par.status === "NO PAPER TRADES" ? "no paper trades yet" : `${par.status}: ${par.checked - par.differs} of ${par.checked} identical`}
         tone={par.status === "DIFFERS" ? "bad" : par.status === "MATCH" ? "ok" : undefined} />

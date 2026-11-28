@@ -76,6 +76,12 @@ class Platform:
             if tok and chat:                                  # opt-in only; never enabled by import alone
                 from ..alerts.telegram import Notifier, httpx_post, make_sender
                 self.notifier = Notifier(make_sender(tok, chat, httpx_post))
+        self.report_sender = None                             # the 15:30 P&L report has its own switch (telegram.daily_report)
+        if self.settings.get("telegram.daily_report"):
+            tok, chat = self.settings.get("telegram.bot_token"), self.settings.get("telegram.chat_id")
+            if tok and chat:
+                from ..alerts.telegram import httpx_post, make_sender
+                self.report_sender = make_sender(tok, chat, httpx_post)
         self.trials = TrialLedger(str(self.data_dir / "trials.db"))
         self.lab = LabStore(str(self.data_dir / "lab.db"))               # shared with the separate Lab worker process
         self.registry = Registry(self.audit, self.trials, self.lab)       # strategy modes now survive restarts
@@ -556,9 +562,47 @@ class Platform:
     def _reports(self) -> str | None:
         rep = self.daily()
         self.last_report = rep
-        if self.notifier:
-            self.notifier.notify("daily", telegram_summary(rep))
+        pnl = self.pnl_report()
+        rep["pnl"] = pnl
+        from ..reports.pnl import save, telegram_text
+        try:
+            save(pnl, self.data_dir / "reports")
+        except Exception as e:
+            self.audit.append("report.daily_pnl_unsaved", "system", {"error": type(e).__name__})
+        sent = False
+        if self.report_sender is not None:
+            try:
+                sent = bool(self.report_sender(telegram_text(pnl)))
+            except Exception:
+                sent = False                                  # alert failure never blocks the close-out
+        elif self.notifier:
+            sent = self.notifier.notify("daily", telegram_summary(rep))
+        self.audit.append("report.daily_pnl", "system", {"date": pnl["date"], "net": pnl["combined"]["net"], "telegram": sent})
         return None
+
+    def pnl_report(self) -> dict:
+        """Combined daily P&L of every paper book (Strategy Book, parallel set, Lab strategies) plus the gated plane."""
+        import json as _json
+        from ..reports.pnl import build as build_pnl
+        day = self.now().date()
+        hist = []
+        f = self.data_dir / "book" / "paper_trades.jsonl"
+        if f.exists():
+            hist = [_json.loads(x) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()]
+        lab = [rt for p in self.planes.values() if p.plane_name == "PAPER" for rt in p.trips]
+        gated = [rt for p in self.planes.values() if p.plane_name == "GATED" for rt in p.trips]
+        bt = []
+        try:
+            bf = self.data_dir / "book" / "backtest.json"
+            bt = _json.loads(bf.read_text(encoding="utf-8")).get("trades", []) if bf.exists() else []
+        except Exception:
+            bt = []
+        return build_pnl(day, self.book.view() if self.book is not None else None, hist, lab, gated,
+                         {"kill": {"soft": self.kill.soft, "hard": self.kill.hard}, "expiry_day": self.profile.is_expiry_day(day),
+                          "equity": round(self.equity, 0),
+                          "regime": self.snapshot.regime if self.snapshot else None,
+                          "errors": len(self.book.errors) if self.book is not None else 0},
+                         backtest_trades=bt, lab_capital=self.capital.summary())
 
     def daily(self) -> dict:
         day = self.now().date()

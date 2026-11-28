@@ -35,6 +35,15 @@ the broker. Watch them on the Paper desk ("Strategy book" card). After the close
 specification's reference trades and compares paper with backtest (Lab, "Strategy book: backtest"). Turn off with the
 setting `book.enabled`. Manual run: `python -m oba book-backtest`.
 
+The parallel set N1-N8 (SAR Volatility Call/Put, Camarilla Breakout Call, SAR Trend Put, Smooth Trend Put, Late
+Opening-Range Call, Late SAR Call, Early SAR Call) paper-trades alongside, marked "Parallel". Its own spec says paper
+forward-test only.
+
+## Daily P&L report (15:30)
+At close-out the app writes `data/reports/OptionsControlRoom_Daily_PnL_<date>.txt` (and `.json`) and sends the same text to
+Telegram: combined P&L, each book, every strategy that traded (strike, prices, times, exit reason), signals not traded,
+month to date. Its switch is `telegram.daily_report` (on); the other alerts stay under `telegram.enabled`.
+
 ## After 15:30
 The session closes out by itself (reports, archive, backup per the Run Sheet) and the API stays up until Ctrl+C.
 
