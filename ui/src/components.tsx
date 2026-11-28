@@ -4,11 +4,11 @@ import { useState } from "react";
 import { createChart, createSeriesMarkers, ColorType, CandlestickSeries, LineSeries, UTCTimestamp } from "lightweight-charts";
 import * as echarts from "echarts";
 
-export function Card({ title, children, tone }: { title: string; children: ReactNode; tone?: "warn" | "bad" | "ok" }) {
+export function Card({ title, children, tone }: { title: ReactNode; children: ReactNode; tone?: "warn" | "bad" | "ok" }) {
   return <section className={"card " + (tone ?? "")}><h3>{title}</h3>{children}</section>;
 }
 
-export function Stat({ label, value, tone }: { label: string; value: ReactNode; tone?: "ok" | "bad" | "warn" }) {
+export function Stat({ label, value, tone }: { label: ReactNode; value: ReactNode; tone?: "ok" | "bad" | "warn" }) {
   return <div className={"stat " + (tone ?? "")}><span className="lbl">{label}</span><span className="val">{value}</span></div>;
 }
 

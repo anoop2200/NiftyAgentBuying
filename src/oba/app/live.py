@@ -115,7 +115,10 @@ class LiveSession:
             return []
         each = int(self.p.settings.get("live.strikes_each_side"))
         new = []
-        for c in option_universe(self.contracts, self.expiry, self.p.spot, each):
+        universe = option_universe(self.contracts, self.expiry, self.p.spot, each)
+        if getattr(self.p, "book", None) is not None:       # Strategy Book scans 50-point strikes up to ATM +- 500
+            universe += option_universe(self.contracts, self.expiry, self.p.spot, 11, grid=50)
+        for c in universe:
             if c.security_id not in self.subscribed:
                 self.sid_map[c.security_id] = c.key
                 self.subscribed.add(c.security_id)

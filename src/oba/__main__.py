@@ -172,6 +172,9 @@ def _live(argv: list[str]) -> int:
     p = Platform(prof, expiry, float(s.get("capital.equity")), data, shadow=True, order_payload=client.order_payload,
                  funds_provider=client.fund_limit)
     p.runsheet = default_sheet(p._actions())
+    if s.get("book.enabled"):
+        p.enable_book()
+        print("Strategy Book: 10 strategies paper trading (U1, PB, Q1-Q8).")
     if not p.lab.specs(status="PAPER") and not p.registry.mode:
         p.add_strategy(StrategySpec("sample-ema-vwap", "ema_vwap_cross", {"fast": 5, "slow": 13},
                                     exit=ExitPlan(stop_distance=12, target_distance=30, bar_close_exit=True),
@@ -209,6 +212,7 @@ def _live(argv: list[str]) -> int:
                     p.lab.enqueue("drift", {"day": datetime.now().date().isoformat(), "after": "history"}, priority=2)
                     p.lab.enqueue("meta", {"day": datetime.now().date().isoformat(), "after": "history"}, priority=2)
                     p.lab.enqueue("alloc", {"day": datetime.now().date().isoformat(), "after": "history"}, priority=2)
+                    p.lab.enqueue("book", {"day": datetime.now().date().isoformat(), "after": "history"}, priority=2)
             except Exception as e:                                  # research input only: never blocks the shutdown
                 print(f"  history save failed ({type(e).__name__}); it is retried at the next close", flush=True)
             while True:
@@ -367,6 +371,19 @@ def main(argv: list[str]) -> int:
         busy = LabStore(str(Path(args[0] if args else "data") / "lab.db")).busy()
         print(" | ".join(f"{j['kind']} #{j['id']} {j['status']}" for j in busy) or "idle")
         return 1 if busy else 0
+    if cmd == "book-backtest":
+        # python -m oba book-backtest [warm-days]   Strategy Book on the cached Dhan history + spec validation trades
+        from .book.jobs import book_report
+        rep = book_report(Path("data"), int(argv[2]) if len(argv) > 2 else 10)
+        if not rep.get("ok"):
+            print(rep.get("note")); return 1
+        print(f"Strategy Book backtest {rep['from']} .. {rep['to']} ({rep['sessions']} sessions)")
+        for sid, s in rep["stats"].items():
+            print(f"  {sid:4} {s['name']:30} trades {s['trades']:3}  win {s['win_rate'] or 0:.0%}  PF {s['pf'] or '-'}  net {s['net']:>9,.0f}  maxDD {s['max_dd']:>8,.0f}")
+        print("Spec validation trades:")
+        for v in rep["validation"]:
+            print(f"  {v['sid']:3} {v['day']}  {v['status']}")
+        return 0
     if cmd == "lab-worker":
         # python -m oba lab-worker [data-dir] [--once]  : separate LOW-PRIORITY process for deferrable research (12.5)
         import time as _t

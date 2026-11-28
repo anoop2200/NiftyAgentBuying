@@ -387,9 +387,23 @@ def h_alloc(job: dict, ctx: LabContext) -> Iterator[dict]:
     yield {}                                                       # generator protocol (never reached)
 
 
+def h_book(job: dict, ctx: LabContext) -> Iterator[dict]:
+    """Strategy Book: backtest on the Dhan history, the spec's validation trades, and paper-vs-backtest parity."""
+    from pathlib import Path
+    from ..book.jobs import book_report
+    if not ctx.hist_dir:
+        raise RuntimeError("no history cache configured")
+    rep = book_report(Path(ctx.hist_dir).parent)
+    ctx.audit.append("book.evaluated", "lab", {"net": (rep.get("stats") or {}).get("ALL", {}).get("net"),
+                                               "validation": [v["status"] for v in rep.get("validation", [])],
+                                               "parity": (rep.get("parity") or {}).get("status")})
+    return {"ok": rep.get("ok"), "trades": len(rep.get("trades", [])), "parity": (rep.get("parity") or {}).get("status")}
+    yield {}                                                       # generator protocol (never reached)
+
+
 HANDLERS: dict[str, Callable[[dict, LabContext], Iterator[dict]]] = {
     "evaluate": h_evaluate, "generate": h_generate, "tune": h_tune, "postmortem": h_postmortem, "backtest": h_backtest,
-    "dataset": h_dataset, "drift": h_drift, "meta": h_meta, "alloc": h_alloc}
+    "dataset": h_dataset, "drift": h_drift, "meta": h_meta, "alloc": h_alloc, "book": h_book}
 
 
 # ============================================================================ runner + planner

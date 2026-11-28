@@ -89,6 +89,7 @@ class Platform:
         from ..ml.live_score import LiveScorer
         self.ml_scorer = LiveScorer(self.data_dir / "ml")                # shadow only: never read by the decision path
         self.ml_last: list[dict] = []
+        self.book = None                                                  # Strategy Book paper engine (enable_book)
         self.lab_ctx.screen = bool(self.settings.get("lab.screen_candidates"))
         self.runner = LabRunner(self.lab_ctx)
         self.collector = Collector(self.bus, self.store)
@@ -354,8 +355,19 @@ class Platform:
         if bars:
             plane.runtime.warm_up(key, bars)
 
+    def enable_book(self) -> None:
+        """Strategy Book (spec U1, PB, Q1-Q8) paper trading: index signals, option fills, spec exits. Paper only."""
+        from ..book.paper import BookPlane, history_for
+        d = self.now().date()
+        self.book = BookPlane(spot_inst=self.spot_inst, expiry=self.expiry, out_dir=self.data_dir / "book",
+                              kv_get=self.state.kv_get, kv_set=self.state.kv_set, audit=self.audit,
+                              history_bars=history_for(self.lab_ctx.hist_dir, d), today=d)
+        self.book.warm_from_store(self.store)
+
     def _drain_candles(self) -> None:
+        batch = []
         for c in self.candle_sub.drain():
+            batch.append(c)
             if c.inst == self.spot_inst:
                 if c.tf == 3 and c.series == "trade":
                     self.spot_bars.append(c)
@@ -389,6 +401,8 @@ class Platform:
                     self._gate_q.append((p, ps))             # decided together with any other signal of this second
                 else:
                     self._decide(p, ps)
+        if self.book is not None and batch:
+            self.book.on_candles(batch, kill_soft=self.kill.soft, kill_hard=self.kill.hard)
         for p in self.planes.values():
             for m in p.runtime.missed[len(getattr(p, "_missed_seen", [])):]:
                 self.skipped.append({"strategy": p.spec.name, "plane": "PAPER", "reason": m.reason})
@@ -490,6 +504,8 @@ class Platform:
     def _flatten_all(self) -> None:
         for p in self.planes.values():
             p.flatten(self._ts, "KILL")
+        if self.book is not None:
+            self.book.flatten("KILL")
 
     def _wd_flatten(self, reason: str) -> None:
         self.audit.append("watchdog.fired", "watchdog", {"reason": reason})
@@ -506,6 +522,8 @@ class Platform:
         for p in self.planes.values():
             if not p.is_flat():
                 p.flatten(self._ts, "FORCED_EXIT")
+        if self.book is not None:
+            self.book.close_day()
         self.runsheet.run_phase("CLOSE")
         for p in self.planes.values():                       # final durable snapshot of every account
             p._persist(self._ts, force=True)

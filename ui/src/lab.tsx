@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import { api, num, usePoll } from "./api";
 import { Card, Meter, Stat, Table } from "./components";
+import { BookResearchCard } from "./book";
 
 const statusCls = (s: string) => (s === "done" ? "ok" : s === "failed" ? "bad" : s === "running" ? "warn" : "muted");
 /** The server stores UTC timestamps; show them in the viewer's local time. */
@@ -214,6 +215,7 @@ export default function Lab() {
       <DriftCard d={l.drift} />
       <MetaCard m={l.meta} live={l.ml_live} />
       <AllocCard a={l.alloc} />
+      <BookResearchCard r={l.book} />
       <GeneratePanel blocks={l.blocks} onDone={reload} />
       <BacktestPanel l={l} onDone={reload} />
       <Card title={`Evidence progress (gate: ${l.need.trades} trades and ${l.need.days} days, trial-adjusted)`}>

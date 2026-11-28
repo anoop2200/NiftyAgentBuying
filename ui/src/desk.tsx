@@ -3,6 +3,7 @@ import { money, num, usePoll } from "./api";
 import { CandleChart, Card, Meter, Table } from "./components";
 import { PageActions, Tip } from "./shell";
 import { LivePanel } from "./live";
+import { BookCard } from "./book";
 
 const cls = (n: number | null | undefined) => (n == null ? "" : n > 0 ? "ok" : n < 0 ? "bad" : "");
 const hhmm = (t: number | string) => {
@@ -133,6 +134,7 @@ export function Desk({ plane }: { plane: "PAPER" | "GATED" }) {
         <RiskCard r={d.risk} t={d.totals} f={d.ml_filter} />
       </div>
       <Card title={`Open positions (${d.positions.length})`}><Positions rows={d.positions} /></Card>
+      <BookCard b={d.book} />
       <div className="desk-row even">
         <Card title="Strategies today"><Strategies rows={d.strategies} /></Card>
         <Card title={`Signals today (${d.totals.signals})`}><Signals rows={d.signals} filter={d.ml_filter} /></Card>

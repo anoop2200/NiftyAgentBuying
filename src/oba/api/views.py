@@ -114,10 +114,20 @@ def lab(p) -> dict:
         alloc = json.loads(f.read_text()) if f.exists() else None
     except Exception:
         drift = meta = alloc = None
+    book = None
+    try:                                         # Strategy Book backtest + validation + parity (Lab job "book")
+        import json as _j
+        from pathlib import Path as _P
+        f = _P(p.lab_ctx.hist_dir).parent / "book" / "backtest.json"
+        book = _j.loads(f.read_text()) if f.exists() else None
+        if book:
+            book.pop("signals", None)
+    except Exception:
+        book = None
     sc = getattr(p, "ml_scorer", None)
     ml_live = None if sc is None else {"scored": sc.scored, "errors": sc.errors, "model": sc.meta_info,
                                        "recent": list(reversed(getattr(p, "ml_last", [])[-12:]))}
-    return {"drift": drift, "meta": meta, "alloc": alloc, "ml_live": ml_live, "hist": hist, "trials": p.trials.count(), "active_paper": p.trials.active_paper(), "modes": dict(p.registry.mode),
+    return {"book": book, "drift": drift, "meta": meta, "alloc": alloc, "ml_live": ml_live, "hist": hist, "trials": p.trials.count(), "active_paper": p.trials.active_paper(), "modes": dict(p.registry.mode),
             "probation": dict(p.registry.probation), "history_days": hd,
             "history_note": "findings from short histories are low-confidence" if hd < 30 else "",
             "specs": specs, "evidence": ev, "need": {"trades": MIN_TRADES, "days": MIN_DAYS},
@@ -241,7 +251,8 @@ def desk(p, plane: str = "PAPER") -> dict:
         pass
     filt = {"active": bool(flt and flt.get("active")) and plane == "PAPER", "reason": (flt or {}).get("reason"),
             "since": (flt or {}).get("since")}
-    return {"plane": plane, "strip": strip, "ml_filter": filt, "positions": positions, "signals": signals[:80], "strategies": strategies,
+    book = getattr(p, "book", None)
+    return {"plane": plane, "strip": strip, "ml_filter": filt, "book": book.view() if book is not None and plane == "PAPER" else None, "positions": positions, "signals": signals[:80], "strategies": strategies,
             "risk": rk, "totals": {"day_pnl": sum(pl.acct.day_pnl for pl in planes), "trades": len(trips),
                                    "wins": sum(1 for t in trips if t.net > 0), "r": round(sum(t.r for t in trips), 2),
                                    "open": len(positions), "signals": len(signals),

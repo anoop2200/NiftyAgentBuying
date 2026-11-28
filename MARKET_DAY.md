@@ -27,6 +27,14 @@ Manual equivalents: `.venv\Scripts\python -m oba live <PIN>`, `... -m oba review
 - **Journal problems**: any row listing a rejection reason is a defect the live path would have hit. Report them.
 - Run Sheet: `live allowed` stays blocked in shadow (collector/eod steps unwired); this does not stop paper/shadow trading.
 
+## Strategy book (paper)
+The ten Strategy Book strategies (Pivot Breakout Call U1, Opening-Range Breakdown Put PB, Momentum Burst Call Q1, Afternoon
+Trend Call Q2, Afternoon VWAP Call Q3, VWAP Breakout Call Q4, Morning Breakdown Put Q5, Afternoon Breakdown Put Q6, Trend
+Breakdown Put Q7, Afternoon Scalp Call Q8) paper-trade every session: one lot, one trade per strategy per day, never sent to
+the broker. Watch them on the Paper desk ("Strategy book" card). After the close the Lab re-runs their backtest, checks the
+specification's reference trades and compares paper with backtest (Lab, "Strategy book: backtest"). Turn off with the
+setting `book.enabled`. Manual run: `python -m oba book-backtest`.
+
 ## After 15:30
 The session closes out by itself (reports, archive, backup per the Run Sheet) and the API stays up until Ctrl+C.
 

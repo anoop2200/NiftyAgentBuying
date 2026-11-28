@@ -75,7 +75,8 @@ SPECS: dict[str, Spec] = {
     "telegram.bot_token": Spec("", secret=True),
     "telegram.chat_id": Spec("", secret=True),
     "telegram.enabled": Spec(False),                 # opt-in: no alert is ever sent until the owner turns this on
-    "ml.filter_mode": Spec("auto"),                  # take/skip model in PAPER: auto (after a positive shadow test) | on | off
+    "ml.filter_mode": Spec("auto"),
+    "book.enabled": Spec(True),                      # Strategy Book (U1, PB, Q1-Q8) paper trading in the live session                  # take/skip model in PAPER: auto (after a positive shadow test) | on | off
     "lab.llm_enabled": Spec(False),                  # opt-in: local-Ollama narratives/spec generation (slow on CPU)
     "lab.screen_candidates": Spec(False),            # generated candidates must pass a Dhan-history screen before paper trading
     "lab.auto_generate": Spec(False),                # generator may start paper trials on its own, but only if enabled
