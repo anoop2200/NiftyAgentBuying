@@ -179,6 +179,8 @@ class Platform:
     def load_candidates(self) -> list[str]:
         """Lab-created (generator/tuner) PAPER candidates become paper twins at session start, up to the 15 cap (D42)."""
         added = []
+        if not self.settings.get("lab.paper_strategies"):
+            return added                                       # owner turned the Lab's paper strategies off (Strategy Book only)
         for v, d, origin in self.lab.specs(status="PAPER"):
             if v in self.planes or self.registry.mode.get(v) not in (None, "PAPER"):
                 continue

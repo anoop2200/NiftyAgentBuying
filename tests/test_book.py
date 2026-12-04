@@ -191,3 +191,16 @@ def test_store_one_leaves_no_open_result_and_candles_survive_a_failed_insert(tmp
     st.add_candle(Candle("X", 1, datetime(2026, 12, 4, 9, 30), 1, 2, 0.5, 1.5, 10, 0, "trade", False))
     st.flush_candles()                                                  # heals the cursor instead of failing
     assert st.one("SELECT COUNT(*) FROM candles")[0] == 1
+
+
+def test_lab_paper_strategies_can_be_switched_off(tmp_path):
+    from oba.__main__ import build
+    from oba.strategy.model import ExitPlan, StrategySpec
+    p = build(tmp_path, date(2026, 11, 24), date(2026, 12, 1))
+    spec = StrategySpec("cand", "ema_vwap_cross", {"fast": 5, "slow": 13}, exit=ExitPlan(stop_distance=12, target_distance=30))
+    v = p.add_strategy(spec)
+    p.planes.clear()                                                    # a new session: nothing loaded yet
+    p.settings.set("lab.paper_strategies", False, "owner")
+    assert p.load_candidates() == [] and not p.planes
+    p.settings.set("lab.paper_strategies", True, "owner")
+    assert p.load_candidates() == [v]

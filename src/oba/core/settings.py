@@ -80,6 +80,7 @@ SPECS: dict[str, Spec] = {
     "book.enabled": Spec(True),                      # Strategy Book (U1, PB, Q1-Q8) paper trading in the live session                  # take/skip model in PAPER: auto (after a positive shadow test) | on | off
     "lab.llm_enabled": Spec(False),                  # opt-in: local-Ollama narratives/spec generation (slow on CPU)
     "lab.screen_candidates": Spec(False),            # generated candidates must pass a Dhan-history screen before paper trading
+    "lab.paper_strategies": Spec(True),              # False: only the Strategy Book (U1, PB, Q1-Q8, N1-N8) trades in paper; no Lab/sample strategies
     "lab.auto_generate": Spec(False),                # generator may start paper trials on its own, but only if enabled
     "lab.generate_count": Spec(5),
     "lab.market_hours_budget_s": Spec(20),           # research time slice during market hours (low priority)

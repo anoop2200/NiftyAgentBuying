@@ -238,6 +238,7 @@ const HELP: Record<string, string> = {
   "lab.auto_generate": "Let the Lab start new paper trials of generated strategies by itself.",
   "telegram.enabled": "Send trade and health alerts to Telegram (off until you turn it on).",
   "telegram.daily_report": "Send the 15:30 daily P&L report (all paper books, by strategy) to Telegram. Works on its own, even with alerts off.",
+  "lab.paper_strategies": "Off = only the Strategy Book (U1, PB, Q1-Q8, N1-N8) paper-trades; the Lab's strategies and the sample strategy stay idle. Takes effect at the next start.",
   "book.enabled": "Paper-trade the Strategy Book (U1, PB, Q1-Q8) and the parallel set (N1-N8) in the live session.",
 };
 
