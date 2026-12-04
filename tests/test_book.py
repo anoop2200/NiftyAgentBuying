@@ -139,3 +139,55 @@ def test_peak_capital_counts_only_overlapping_positions():
     h = history_capital([{**x, "sid": x["id"]} for x in (a, b, c)] + [{"sid": "U1", "day": "2026-10-16", "entry_time": "09:20",
                                                                         "exit_time": "09:40", "entry": 300.0}])
     assert h["worst_day"] == "2026-10-15" and h["worst_peak"] == 350 * 65 and h["days"] == 2
+
+
+def test_platform_with_book_runs_a_day_and_builds_the_close_report(tmp_path):
+    from oba.__main__ import build, run_day
+    from oba.app.synthetic import synthetic_day
+    d, exp = date(2026, 11, 24), date(2026, 12, 1)
+    p = build(tmp_path, d, exp)
+    p.enable_book()
+    safe, out = run_day(p, synthetic_day(d, exp))
+    assert safe and out == []
+    rep = p.last_report["pnl"]
+    assert rep["app"] == "Options Control Room" and rep["date"] == "2026-11-24"
+    assert p.book.errors == 0 and (tmp_path / "reports" / "OptionsControlRoom_Daily_PnL_2026-11-24.txt").exists()
+
+
+def test_collector_survives_a_failing_store_and_keeps_the_ticks(tmp_path):
+    from datetime import datetime
+    from oba.data.schema import Tick
+    from oba.data.bus import InProcessBus
+    from oba.data.collector import Collector
+    from oba.data.store import Store
+
+    class Broken(Store):
+        fail = True
+
+        def add_ticks(self, ticks):
+            if Broken.fail:
+                raise RuntimeError("connection has an unfinished result")
+            super().add_ticks(ticks)
+
+    st = Broken(str(tmp_path / "m.duckdb"), tmp_path / "arch")
+    col = Collector(InProcessBus(), st, flush_every=3)
+    t0 = datetime(2026, 12, 4, 9, 30)
+    for i in range(10):
+        col.on_tick(Tick("X", t0, t0, 100.0 + i, 0, 0, 0, 0, 0, 0, (), ()))
+    assert col.flush_failures >= 1 and len(col._buf) >= 3          # nothing lost, and no retry on every tick
+    Broken.fail = False
+    col._retry_at = 0
+    col.flush()
+    assert col._buf == [] and st.count("ticks") >= 3
+
+
+def test_store_one_leaves_no_open_result_and_candles_survive_a_failed_insert(tmp_path):
+    from oba.data.store import Store
+    st = Store(str(tmp_path / "m.duckdb"), tmp_path / "arch")
+    assert st.one("SELECT COUNT(*) FROM candles")[0] == 0
+    st.db.execute("SELECT 1 UNION ALL SELECT 2").fetchone()           # leaves the cursor mid-result, as the live bug did
+    from datetime import datetime
+    from oba.data.schema import Candle
+    st.add_candle(Candle("X", 1, datetime(2026, 12, 4, 9, 30), 1, 2, 0.5, 1.5, 10, 0, "trade", False))
+    st.flush_candles()                                                  # heals the cursor instead of failing
+    assert st.one("SELECT COUNT(*) FROM candles")[0] == 1

@@ -153,7 +153,9 @@ def create_app(st: AppState) -> FastAPI:
         try:
             actions.auto_tick(st)
         except Exception as e:                       # automation is a convenience: never breaks the page
-            st.audit.append("auto.error", "system", {"error": type(e).__name__})
+            import logging
+            logging.getLogger("oba.api").exception("auto_tick failed")
+            st.audit.append("auto.error", "system", {"error": type(e).__name__, "detail": str(e)[:160]})
         return actions.collect(st)
 
     @app.post("/models/{name}/{action}")

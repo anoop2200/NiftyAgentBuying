@@ -18,7 +18,8 @@ def _j(o) -> str:
 
 class LabStore:
     def __init__(self, path: str = ":memory:"):
-        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=30)
+        from ..core.sqlsafe import locked
+        self.db = locked(path, isolation_level=None, timeout=30)
         for ddl in (
             "CREATE TABLE IF NOT EXISTS specs(version TEXT PRIMARY KEY, name TEXT, json TEXT, origin TEXT, status TEXT, created TEXT)",
             "CREATE TABLE IF NOT EXISTS jobs(id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, params TEXT, phash TEXT, priority INT,"

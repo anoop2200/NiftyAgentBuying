@@ -92,7 +92,7 @@ def heikin(o, h, l, c, need: int = 2) -> np.ndarray:
 
 def kama(c, n: int = 10, fast: int = 2, slow: int = 30) -> np.ndarray:
     v = np.asarray(c, float)
-    ch = np.abs(v - np.r_[np.full(n, NAN), v[:-n]])[:len(v)]
+    ch = np.abs(v - I.shift(v, n))
     vol = I.rsum(np.abs(np.diff(v, prepend=v[0])), n)
     with np.errstate(all="ignore"):
         er = np.nan_to_num(ch / vol)

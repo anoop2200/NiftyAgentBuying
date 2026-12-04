@@ -19,7 +19,7 @@ export function BookCard({ b }: { b: any }) {
         <div><span className="lbl">Won</span><b>{t.wins}</b></div>
         <div><span className="lbl">Open</span><b>{t.open}</b></div>
       </div>
-      {b.errors?.length ? <p className="warn small">{b.errors.slice(-2).join(" · ")}</p> : null}
+      {b.errors ? <p className="warn small">The book logged {b.errors} internal error(s): see live.log.</p> : null}
       <Table data={b.strategies} empty="Strategy book not loaded" columns={[
         { header: "Strategy", id: "n", cell: (c: any) => { const r = c.row.original; return <span>{r.name} <span className="muted">{r.sid}</span><Tip text={`${r.summary} Chart ${r.chart}, buys ${r.side === "CE" ? "a call" : "a put"} near ₹${r.target}. Exit: ${r.exit_text}`} /></span>; } },
         { header: () => <>Set<Tip text="Book = the Strategy Book (U1, PB, Q1-Q8). Parallel = the N1-N8 set: its own spec says it is for paper forward-testing only (it weakened from Jul 2025)." /></>,

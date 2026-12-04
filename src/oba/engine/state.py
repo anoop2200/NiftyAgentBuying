@@ -29,7 +29,8 @@ def week_key(d: date) -> str:
 class StateStore:
     def __init__(self, path: str = ":memory:"):
         self.path = path
-        self.db = sqlite3.connect(path, check_same_thread=False, isolation_level=None, timeout=30)
+        from ..core.sqlsafe import locked
+        self.db = locked(path, isolation_level=None, timeout=30)
         for ddl in (
             "CREATE TABLE IF NOT EXISTS accounts(key TEXT PRIMARY KEY, json TEXT)",
             "CREATE TABLE IF NOT EXISTS positions(key TEXT PRIMARY KEY, json TEXT)",

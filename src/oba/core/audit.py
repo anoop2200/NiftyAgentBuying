@@ -47,9 +47,9 @@ class AuditLog:
     def verify(self) -> tuple[bool, int | None]:
         """Return (ok, first_bad_seq)."""
         prev = GENESIS
-        for seq, ts, kind, actor, payload, p, h in self._db.execute(
-            "SELECT seq,ts,kind,actor,payload,prev,hash FROM audit ORDER BY seq"
-        ):
+        with self._lock:
+            allrows = self._db.execute("SELECT seq,ts,kind,actor,payload,prev,hash FROM audit ORDER BY seq").fetchall()
+        for seq, ts, kind, actor, payload, p, h in allrows:
             if p != prev or _h(prev, ts, kind, actor, payload) != h:
                 return False, seq
             prev = h
@@ -57,5 +57,6 @@ class AuditLog:
 
     def rows(self, kind: str | None = None) -> list[dict]:
         q = "SELECT seq,ts,kind,actor,payload FROM audit" + (" WHERE kind=?" if kind else "") + " ORDER BY seq"
-        cur = self._db.execute(q, (kind,) if kind else ())
+        with self._lock:
+            cur = self._db.execute(q, (kind,) if kind else ()).fetchall()
         return [dict(seq=s, ts=t, kind=k, actor=a, payload=json.loads(p)) for s, t, k, a, p in cur]

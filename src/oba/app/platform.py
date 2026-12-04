@@ -216,13 +216,13 @@ class Platform:
 
     def history_days(self) -> int:
         try:
-            return self.store.db.execute("SELECT COUNT(DISTINCT d) FROM candles WHERE inst=? AND tf=1", [self.spot_inst]).fetchone()[0]
+            return self.store.one("SELECT COUNT(DISTINCT d) FROM candles WHERE inst=? AND tf=1", [self.spot_inst])[0]
         except Exception:
             return 0
 
     def history_rows(self) -> int:
         try:
-            return self.store.db.execute("SELECT COUNT(*) FROM candles WHERE inst=? AND tf=1", [self.spot_inst]).fetchone()[0]
+            return self.store.one("SELECT COUNT(*) FROM candles WHERE inst=? AND tf=1", [self.spot_inst])[0]
         except Exception:
             return 0
 
@@ -326,6 +326,9 @@ class Platform:
     def on_tick(self, t: Tick) -> None:
         if self.kill.hard:
             return
+        if t.ts_exch.year < 2000:                           # contract with no trade yet: the feed sends last-trade time 0
+            self.no_ts_ticks = getattr(self, "no_ts_ticks", 0) + 1
+            return
         self._ts = t.ts_exch.timestamp()
         self._flush_gate(self._ts)                          # decide signals gathered in an EARLIER second, by priority
         self.watchdog.heartbeat(self._ts)
@@ -364,10 +367,20 @@ class Platform:
     def enable_book(self) -> None:
         """Strategy Book (spec U1, PB, Q1-Q8) paper trading: index signals, option fills, spec exits. Paper only."""
         from ..book.paper import BookPlane, history_for
+        from ..book.rules import minute
         d = self.now().date()
+        hist = history_for(self.lab_ctx.hist_dir, d)
+        try:                                   # sessions missing from the Dhan cache (platform was off): use what the store has
+            have = {minute(b.start) // 1440 for b in hist}
+            for (day,) in self.store.db.execute("SELECT DISTINCT d FROM candles WHERE inst=? AND tf=1 AND series='trade' AND d<? ORDER BY d",
+                                                [self.spot_inst, d]).fetchall():
+                if (day - date(1970, 1, 1)).days not in have:
+                    hist += self.store.candle_objs(self.spot_inst, 1, day)
+        except Exception:
+            pass
         self.book = BookPlane(spot_inst=self.spot_inst, expiry=self.expiry, out_dir=self.data_dir / "book",
                               kv_get=self.state.kv_get, kv_set=self.state.kv_set, audit=self.audit,
-                              history_bars=history_for(self.lab_ctx.hist_dir, d), today=d)
+                              history_bars=hist, today=d)
         self.book.warm_from_store(self.store)
 
     def _drain_candles(self) -> None:
@@ -601,7 +614,7 @@ class Platform:
                          {"kill": {"soft": self.kill.soft, "hard": self.kill.hard}, "expiry_day": self.profile.is_expiry_day(day),
                           "equity": round(self.equity, 0),
                           "regime": self.snapshot.regime if self.snapshot else None,
-                          "errors": len(self.book.errors) if self.book is not None else 0},
+                          "errors": int(self.book.errors) if self.book is not None else 0},
                          backtest_trades=bt, lab_capital=self.capital.summary())
 
     def daily(self) -> dict:
