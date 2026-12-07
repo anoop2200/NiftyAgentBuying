@@ -5,6 +5,6 @@ const api = ["/login", "/home", "/settings", "/kill", "/strategies", "/approvals
   "/chain", "/paper", "/risk", "/lab", "/system", "/reports", "/skipped"];
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173, proxy: Object.fromEntries(api.map((p) => [p, "http://127.0.0.1:8765"])) },
+  server: { port: 5173, proxy: Object.fromEntries(api.map((p) => [p, "http://127.0.0.1:8780"])) },
   build: { outDir: "dist" },
 });

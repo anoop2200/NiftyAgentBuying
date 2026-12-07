@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $py = ".venv\Scripts\python.exe"
-$url = "http://127.0.0.1:8765"
+$port = if ($env:OBA_PORT) { $env:OBA_PORT } else { "8780" }          # same default as src/oba/__main__.py (PORT)
+$url = "http://127.0.0.1:$port"
 Write-Host "Nifty options platform - SHADOW live session (no orders are ever sent)" -ForegroundColor Cyan
 
 if (-not (Test-Path $py)) { Write-Host "Python environment missing (.venv). Create it and run: .venv\Scripts\pip install -e ." -ForegroundColor Red; Read-Host "Press Enter"; exit 1 }

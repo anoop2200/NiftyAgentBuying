@@ -1,6 +1,7 @@
 ﻿"""CLI: python -m oba selftest | serve | replay <parquet glob>.  Live trading is NOT launchable from here (owner go-ahead, O8)."""
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 from datetime import date, datetime
@@ -9,6 +10,8 @@ from pathlib import Path
 from .app.platform import Platform
 from .app.synthetic import synthetic_context, synthetic_day
 from .core.instruments import InstrumentProfile
+
+PORT = int(os.environ.get("OBA_PORT", "8780"))      # control-room port (8765 clashed with another local program); run_live.ps1 reads the same value
 from .strategy import signals  # noqa: F401
 from .strategy.model import ExitPlan, StrategySpec
 
@@ -189,9 +192,9 @@ def _live(argv: list[str]) -> int:
     async def main_async():
         tasks = [asyncio.create_task(sess.run())]
         if "--no-api" not in argv:
-            srv = uvicorn.Server(uvicorn.Config(create_app(st), host="127.0.0.1", port=8765, log_level="warning"))
+            srv = uvicorn.Server(uvicorn.Config(create_app(st), host="127.0.0.1", port=PORT, log_level="warning"))
             tasks.append(asyncio.create_task(srv.serve()))
-            print("Control room: http://127.0.0.1:8765  (PIN login)")
+            print(f"Control room: http://127.0.0.1:{PORT}  (PIN login)")
 
         async def research_notice():
             """After the close: save today's Dhan history (the ML dataset grows from it), queue the dataset update,
@@ -309,7 +312,7 @@ def main(argv: list[str]) -> int:
                           "contract": rt.contract} for pl in p.planes.values() for rt in pl.trips]
             print("DEMO MODE: synthetic data only")
         import os
-        uvicorn.run(create_app(st), host="127.0.0.1", port=int(os.environ.get("OBA_PORT", "8765")))   # localhost only
+        uvicorn.run(create_app(st), host="127.0.0.1", port=PORT)   # localhost only
         return 0
     if cmd in ("hist-fetch", "backtest"):
         return _history_commands(cmd, argv)

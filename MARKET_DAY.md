@@ -10,7 +10,7 @@ It does everything in order:
 3. Asks for a control-room PIN (your choice, this session only).
 4. Starts the SHADOW live session with the Dhan token saved (encrypted) at an earlier start; if none is saved or it expired,
    asks once for today's token (hidden input) and saves it encrypted for this Windows user.
-5. Opens http://127.0.0.1:8765 in the browser as soon as it answers. Sign in with the PIN.
+5. Opens http://127.0.0.1:8780 in the browser as soon as it answers. Sign in with the PIN.
 6. Weekend, holiday, no token or Dhan unreachable: opens the control room in **REVIEW mode** instead (your data, no market
    feed, nothing trades): trades, research, settings, the Needs-you list, and token entry all work.
 7. After the close: saves today's Dhan history, runs the research (dataset, drift, take/skip model, allocator, filter rule) and
