@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 
 
 def market(p) -> dict:
@@ -184,8 +185,10 @@ def desk(p, plane: str = "PAPER") -> dict:
     if sc is not None and p.spot_bars:
         try:
             sc._load()
-            today = [b for b in p.spot_bars if b.start.date() == p.spot_bars[-1].start.date()]
-            learned, conf = sc.regime_at(today, p.spot_bars[-1].start)
+            d0 = p.spot_bars[-1].start.date()             # the model reads 1-minute candles (15-min bars need >= 12 of them); spot_bars are 3-minute
+            today = p.store.candle_objs(p.spot_inst, 1, d0)
+            if today:
+                learned, conf = sc.regime_at(today, today[-1].start + timedelta(minutes=1))
         except Exception:
             pass
     dte = None

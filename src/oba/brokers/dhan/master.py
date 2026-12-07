@@ -18,7 +18,8 @@ DEFAULT_COLS = {
     "strike": "STRIKE_PRICE", "otype": "OPTION_TYPE", "tick": "TICK_SIZE", "expiry_flag": "EXPIRY_FLAG",
 }
 MASTER_URL = "https://images.dhan.co/api-data/api-scrip-master-detailed.csv"
-NIFTY_INDEX_ID = "13"            # index security id for chain / history requests (not the 26000 underlying token)
+VIX_INDEX_ID = "21"              # India VIX on IDX_I (Dhan scrip master; VERIFIED live 2026-12-07)
+NIFTY_INDEX_ID = "13"           # index security id for chain / history requests (not the 26000 underlying token)
 
 
 def _tick_rupees(raw: str) -> float:

@@ -53,4 +53,4 @@ The session closes out by itself (reports, archive, backup per the Run Sheet) an
 - Index volume in the live packet, OI cadence, today's-bars-in-history: observed by today's run, verify from the data it records.
 - Freeze quantity (setting `instrument.freeze_qty`=1800) is unconfirmed; set `instrument.freeze_qty_confirmed` after checking the NSE circular.
 - Holidays: only the four seen in Dhan history are set (`calendar.holidays`); add future exchange holidays.
-- VIX / chain / breadth are not collected live yet; the regime runs on index bars alone (confidence ~0.8, some dimensions unknown).
+- India VIX is shown live on the Desk (display only, not yet used by the regime or risk); chain / breadth are not collected live yet; the regime runs on index bars alone (confidence ~0.8, some dimensions unknown).

@@ -15,7 +15,7 @@ from datetime import date, datetime
 from typing import Callable
 
 from ..brokers.dhan.feed import TickAssembler, parse_packet, subscribe_messages
-from ..brokers.dhan.master import NIFTY_INDEX_ID
+from ..brokers.dhan.master import NIFTY_INDEX_ID, VIX_INDEX_ID
 from ..core.instruments import OptionContract
 from ..ops.reconcile import reconcile
 
@@ -176,7 +176,7 @@ class LiveSession:
                         await ws.send(json.dumps(m))
                     # The index may only answer ticker/quote modes (UNVERIFIED which): ask for all; the assembler merges them
                     for mode in ("ticker", "quote"):
-                        for m in subscribe_messages([("IDX_I", NIFTY_INDEX_ID)], mode):
+                        for m in subscribe_messages([("IDX_I", NIFTY_INDEX_ID), ("IDX_I", VIX_INDEX_ID)], mode):
                             await ws.send(json.dumps(m))
                     self.connected_at = time.monotonic()
                     log.info("feed connected; subscribed %d instruments", len(first))
@@ -278,6 +278,11 @@ class LiveSession:
         if pkt["kind"] == "disconnect":
             self.errors.append(f"feed disconnect {pkt.get('code')}")
             return "stop"
+        if pkt["sid"] == VIX_INDEX_ID and pkt["segment"] == "IDX_I":      # display context only: never a tradable instrument
+            v = pkt.get("ltp")
+            if v and 0 < v < 200:
+                self.p.vix = round(float(v), 2)
+            return None
         t = self.asm.feed(pkt)
         if t is not None:
             self.p.on_tick(t)
